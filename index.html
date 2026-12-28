@@ -110,7 +110,7 @@ async function requestToy(id, kind){
   if(!me) return;
   if(!document.getElementById("reqs")) list.insertAdjacentHTML("beforebegin", '<h2>Requests</h2><div id="reqs"></div>');
   const {data,error} = await sb.from("exchanges").select("id,kind,status,borrower_id,toys(title,owner_id),profiles:borrower_id(name)").order("id",{ascending:false});
-  if(error) return;
+  if(error){ document.getElementById("reqs").innerHTML = "Error: " + error.message; return; }
   const box = document.getElementById("reqs");
   box.innerHTML = data.map(x => {
     const mine = x.toys.owner_id === me.id;
