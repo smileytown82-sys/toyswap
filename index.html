@@ -120,6 +120,11 @@ async function requestToy(id, kind){
   }).join("") || "<p>No requests yet.</p>";
 }
 async function answerRequest(id,status){
+  const {data,error} = await sb.from("exchanges").update({status}).eq("id",id).select();
+  document.getElementById("reqs").insertAdjacentHTML("afterbegin", "<p><b>" + (error ? "Error: " + error.message : "Rows changed: " + data.length) + "</b></p>");
+}
+  
+  async function answerRequest(id,status){
   await sb.from("exchanges").update({status}).eq("id",id);
   loadRequests();
 }
