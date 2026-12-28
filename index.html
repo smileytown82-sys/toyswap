@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toy Swap</title>
+<style>
+body{font-family:sans-serif;max-width:700px;margin:0 auto;padding:16px;background:#fffaf0}
+input,select,button,textarea{padding:8px;margin:4px 0;font-size:16px}
+.card{background:#fff;border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 1px 4px #0002}
+button{background:#ff7a59;color:#fff;border:0;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Toy Swap</h1>
+<div id="auth">
+  <input id="email" placeholder="Email"><br>
+  <input id="password" type="password" placeholder="Password"><br>
+  <input id="name" placeholder="Your name (for sign up)"><br>
+  <button onclick="signUp()">Sign up</button>
+  <button onclick="signIn()">Log in</button>
+</div>
+<div id="app" style="display:none">
+  <button onclick="signOut()">Log out</button>
+  <h2>Find toys</h2>
+  Distance (km): <input id="km" type="number" value="10" style="width:70px">
+  Child age: <input id="age" type="number" placeholder="any" style="width:70px">
+  <button onclick="loadToys()">Search</button>
+  <div id="list"></div>
+  <h2>Add a toy</h2>
+  <input id="t_title" placeholder="Toy name"><br>
+  <textarea id="t_desc" placeholder="Description"></textarea><br>
+  Age from <input id="t_min" type="number" style="width:60px">
+  to <input id="t_max" type="number" style="width:60px"><br>
+  <select id="t_mode"><option value="swap">Swap</option><option value="rent">Rent</option><option value="both">Both</option></select>
+  Price per week: <input id="t_price" type="number" style="width:80px"><br>
+  <button onclick="addToy()">Add toy at my location</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb = supabase.createClient("https://rxijwbokqzdekaflloda.supabase.co/rest/v1/", "sb_publishable_anS4AMRHGbK5oG_MfDj8WA_km0qTTQR);
+let me = null, pos = null;
+
+function getPos(){
+  return new Promise(res => navigator.geolocation.getCurrentPosition(
+    p => res({lat:p.coords.latitude, lng:p.coords.longitude}), () => res(null)));
+}
+function dist(a,b){
+  const R=6371, r=x=>x*Math.PI/180;
+  const dLat=r(b.lat-a.lat), dLng=r(b.lng-a.lng);
+  const h=Math.sin(dLat/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+async function signUp(){
+  const {error} = await sb.auth.signUp({email:email.value, password:password.value, options:{data:{name:name.value}}});
+  if(error) return alert(error.message);
+  alert("Signed up. If asked, confirm your email, then log in.");
+}
+async function signIn(){
+  const {error} = await sb.auth.signInWithPassword({email:email.value, password:password.value});
+  if(error) return alert(error.message);
+  start();
+}
+async function signOut(){ await sb.auth.signOut(); location.reload(); }
+async function start(){
+  const {data:{user}} = await sb.auth.getUser();
+  if(!user) return;
+  me = user;
+  pos = await getPos();
+  await sb.from("profiles").upsert({id:user.id, name:user.user_metadata.name||"Parent", lat:pos?.lat, lng:pos?.lng});
+  document.getElementById("auth").style.display="none";
+  document.getElementById("app").style.display="block";
+  loadToys();
+}
+async function loadToys(){
+  const {data,error} = await sb.from("toys").select("*").eq("active",true);
+  if(error) return alert(error.message);
+  const a = document.getElementById("age").value ? Number(document.getElementById("age").value) : null;
+  const max = Number(document.getElementById("km").value||10);
+  const box = document.getElementById("list");
+  box.innerHTML = "";
+  data.filter(t => a===null || ((t.min_age??0)<=a && a<=(t.max_age??99)))
+      .map(t => ({t, d: pos && t.lat ? dist(pos,{lat:t.lat,lng:t.lng}) : null}))
+      .filter(x => x.d===null || x.d<=max)
+      .sort((x,y) => (x.d??999)-(y.d??999))
+      .forEach(({t,d}) => {
+        box.innerHTML += `<div class="card"><b>${t.title}</b><br>${t.description||""}<br>
+          Age ${t.min_age??"?"}-${t.max_age??"?"} · ${t.mode}${t.price_per_week?" · "+t.price_per_week+" kr/week":""}
+          ${d!==null?" · "+d.toFixed(1)+" km away":""}</div>`;
+      });
+  if(!box.innerHTML) box.innerHTML = "<p>No toys found yet.</p>";
+}
+async function addToy(){
+  const v = id => document.getElementById(id).value;
+  const {error} = await sb.from("toys").insert({
+    owner_id: me.id, title:v("t_title"), description:v("t_desc"),
+    min_age:Number(v("t_min"))||null, max_age:Number(v("t_max"))||null,
+    mode:v("t_mode"), price_per_week:Number(v("t_price"))||null,
+    lat:pos?.lat, lng:pos?.lng});
+  if(error) return alert(error.message);
+  document.getElementById("t_title").value=""; document.getElementById("t_desc").value="";
+  loadToys();
+}
+start();
+</script>
+</body>
+</html>
