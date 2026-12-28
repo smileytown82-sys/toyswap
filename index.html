@@ -106,6 +106,25 @@ async function requestToy(id, kind){
   const msg = error ? "Could not send: " + error.message : "Request sent!";
   list.insertAdjacentHTML("afterbegin", "<p><b>" + msg + "</b></p>");
 }
+  async function loadRequests(){
+  if(!me) return;
+  if(!document.getElementById("reqs")) list.insertAdjacentHTML("beforebegin", '<h2>Requests</h2><div id="reqs"></div>');
+  const {data,error} = await sb.from("exchanges").select("id,kind,status,borrower_id,toys(title,owner_id),profiles:borrower_id(name)").order("id",{ascending:false});
+  if(error) return;
+  const box = document.getElementById("reqs");
+  box.innerHTML = data.map(x => {
+    const mine = x.toys.owner_id === me.id;
+    const who = mine ? (x.profiles?.name||"Someone")+" wants "+x.kind+": " : "You asked to "+x.kind+": ";
+    const btns = mine && x.status==="requested" ? ` <button onclick="answerRequest(${x.id},'accepted')">Accept</button> <button onclick="answerRequest(${x.id},'cancelled')">Decline</button>` : "";
+    return `<div class="card">${who}<b>${x.toys.title}</b> · ${x.status}${btns}</div>`;
+  }).join("") || "<p>No requests yet.</p>";
+}
+async function answerRequest(id,status){
+  await sb.from("exchanges").update({status}).eq("id",id);
+  loadRequests();
+}
+setInterval(loadRequests, 5000);
+  
   start();
 </script>
 </body>
