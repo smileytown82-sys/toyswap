@@ -113,7 +113,7 @@ async function requestToy(id, kind){
   if(error){ document.getElementById("reqs").innerHTML = "Error: " + error.message; return; }
   const box = document.getElementById("reqs");
   box.innerHTML = data.map(x => {
-    const mine = x.toys.owner_id === me.id;
+        const mine = x.borrower_id !== me.id;
     const who = mine ? (x.profiles?.name||"Someone")+" wants "+x.kind+": " : "You asked to "+x.kind+": ";
     const btns = mine && x.status==="requested" ? ` <button onclick="answerRequest(${x.id},'accepted')">Accept</button> <button onclick="answerRequest(${x.id},'cancelled')">Decline</button>` : "";
     return `<div class="card">${who}<b>${x.toys.title}</b> · ${x.status}${btns}</div>`;
