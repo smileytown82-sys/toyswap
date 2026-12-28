@@ -86,7 +86,7 @@ async function loadToys(){
       .forEach(({t,d}) => {
         box.innerHTML += `<div class="card"><b>${t.title}</b><br>${t.description||""}<br>
           Age ${t.min_age??"?"}-${t.max_age??"?"} · ${t.mode}${t.price_per_week?" · "+t.price_per_week+" kr/week":""}
-          ${d!==null?" · "+d.toFixed(1)+" km away":""}</div>`;
+          ${d!==null?" · "+d.toFixed(1)+" km away":""}<br><button onclick="requestToy(${t.id},'${t.mode==='rent'?'rent':'swap'}')">Request</button></div>`;
       });
   if(!box.innerHTML) box.innerHTML = "<p>No toys found yet.</p>";
 }
@@ -101,7 +101,12 @@ async function addToy(){
   document.getElementById("t_title").value=""; document.getElementById("t_desc").value="";
   loadToys();
 }
-start();
+async function requestToy(id, kind){
+  const {error} = await sb.from("exchanges").insert({toy_id:id, borrower_id:me.id, kind:kind});
+  if(error) return alert(error.message);
+  alert("Request sent!");
+}
+  start();
 </script>
 </body>
 </html>
