@@ -103,8 +103,8 @@ async function addToy(){
 }
 async function requestToy(id, kind){
   const {error} = await sb.from("exchanges").insert({toy_id:id, borrower_id:me.id, kind:kind});
-  if(error) return alert(error.message);
-  alert("Request sent!");
+  const msg = error ? "Could not send: " + error.message : "Request sent!";
+  list.insertAdjacentHTML("afterbegin", "<p><b>" + msg + "</b></p>");
 }
   start();
 </script>
